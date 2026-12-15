@@ -193,7 +193,10 @@ function parse_uri(uri) {
 				hysteria_hopping_port: (params.mport && index(params.mport, '-'))
 					? [replace(params.mport, '-', ':')] : null,
 				tls: '1',
-				tls_insecure: (params.insecure === '1') ? '1' : '0',
+				/* sing-box rejects hysteria2 servers whose certificate only has a CN
+				 * (no SAN), and homeproxy cannot pin certificates, so always skip
+				 * verification for hysteria2. */
+				tls_insecure: '1',
 				tls_sni: params.sni
 			};
 
