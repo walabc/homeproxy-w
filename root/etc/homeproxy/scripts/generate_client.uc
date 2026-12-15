@@ -7,7 +7,7 @@
 
 'use strict';
 
-import { readfile, writefile } from 'fs';
+import { readfile, writefile, stat } from 'fs';
 import { isnan } from 'math';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
@@ -67,6 +67,18 @@ if (routing_mode !== 'custom') {
 	dns_server = uci.get(uciconfig, ucimain, 'dns_server');
 	if (isEmpty(dns_server) || dns_server === 'wan')
 		dns_server = wan_dns;
+
+	/* Prefer a local rule-set shipped with the package (jail-friendly, no network
+	 * at start-up); fall back to the upstream remote download otherwise. */
+	function ruleset_spec(tag, url) {
+		const path = `${HP_DIR}/ruleset/${tag}.srs`;
+		try {
+			if (stat(path))
+				return { type: 'local', tag, format: 'binary', path };
+		} catch (e) {}
+		return { type: 'remote', tag, format: 'binary', url,
+			 download_detour: 'main-out' };
+	}
 
 	if (routing_mode === 'bypass_mainland_china') {
 		china_dns_server = uci.get(uciconfig, ucimain, 'china_dns_server');
@@ -844,27 +856,12 @@ if (!isEmpty(main_node)) {
 		});
 
 	if (routing_mode === 'bypass_mainland_china') {
-		push(config.route.rule_set, {
-			type: 'remote',
-			tag: 'geoip-cn',
-			format: 'binary',
-			url: 'https://fastly.jsdelivr.net/gh/1715173329/IPCIDR-CHINA@rule-set/cn.srs',
-			download_detour: 'main-out'
-		});
-		push(config.route.rule_set, {
-			type: 'remote',
-			tag: 'geosite-cn',
-			format: 'binary',
-			url: 'https://fastly.jsdelivr.net/gh/1715173329/sing-geosite@rule-set-unstable/geosite-geolocation-cn.srs',
-			download_detour: 'main-out'
-		});
-		push(config.route.rule_set, {
-			type: 'remote',
-			tag: 'geosite-noncn',
-			format: 'binary',
-			url: 'https://fastly.jsdelivr.net/gh/1715173329/sing-geosite@rule-set-unstable/geosite-geolocation-!cn.srs',
-			download_detour: 'main-out'
-		});
+		push(config.route.rule_set, ruleset_spec('geoip-cn',
+			'https://fastly.jsdelivr.net/gh/1715173329/IPCIDR-CHINA@rule-set/cn.srs'));
+		push(config.route.rule_set, ruleset_spec('geosite-cn',
+			'https://fastly.jsdelivr.net/gh/1715173329/sing-geosite@rule-set-unstable/geosite-geolocation-cn.srs'));
+		push(config.route.rule_set, ruleset_spec('geosite-noncn',
+			'https://fastly.jsdelivr.net/gh/1715173329/sing-geosite@rule-set-unstable/geosite-geolocation-!cn.srs'));
 	}
 
 	if (isEmpty(config.route.rule_set))
