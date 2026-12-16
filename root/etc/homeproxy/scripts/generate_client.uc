@@ -24,6 +24,20 @@ const ubus = connect();
 /* UCI config start */
 const uci = cursor();
 
+/* Prefer a local rule-set shipped with the package (jail-friendly, no network
+ * at start-up); fall back to the upstream remote download otherwise.
+ * NOTE: must be top-level: ucode functions declared inside a block are
+ * block-scoped and not visible at the call sites further down. */
+function ruleset_spec(tag, url) {
+	const path = `${HP_DIR}/ruleset/${tag}.srs`;
+	try {
+		if (stat(path))
+			return { type: 'local', tag, format: 'binary', path };
+	} catch (e) {}
+	return { type: 'remote', tag, format: 'binary', url,
+		 download_detour: 'main-out' };
+}
+
 const uciconfig = 'homeproxy';
 uci.load(uciconfig);
 
@@ -67,18 +81,6 @@ if (routing_mode !== 'custom') {
 	dns_server = uci.get(uciconfig, ucimain, 'dns_server');
 	if (isEmpty(dns_server) || dns_server === 'wan')
 		dns_server = wan_dns;
-
-	/* Prefer a local rule-set shipped with the package (jail-friendly, no network
-	 * at start-up); fall back to the upstream remote download otherwise. */
-	function ruleset_spec(tag, url) {
-		const path = `${HP_DIR}/ruleset/${tag}.srs`;
-		try {
-			if (stat(path))
-				return { type: 'local', tag, format: 'binary', path };
-		} catch (e) {}
-		return { type: 'remote', tag, format: 'binary', url,
-			 download_detour: 'main-out' };
-	}
 
 	if (routing_mode === 'bypass_mainland_china') {
 		china_dns_server = uci.get(uciconfig, ucimain, 'china_dns_server');
