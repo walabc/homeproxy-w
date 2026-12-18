@@ -1,9 +1,9 @@
-# walabc/homeproxy — 维护分支说明
+# homeproxy-w（walabc/homeproxy-w）— 独立维护说明
 
-本分支（`walabc`）在上游 `immortalwrt/homeproxy` 的基础上，补齐了在
-IPQ6000 / RTL9617C + ImmortalWrt 25.12 + sing-box 1.12.25 / 1.14.3 上实测过的几处修复。
+本仓库由 walabc 独立维护，**已与上游 `immortalwrt/homeproxy` 断开**，不再合并上游提交。
+基线：上游 `fadaa67`（2026-10-02）。
 
-**本分支由 walabc 独立维护，不再跟随上游节奏。**
+在 IPQ6000 / RTL9617C + ImmortalWrt 25.12 + sing-box 1.12.25 ~ 1.14.9 上实测过的修复与改进：
 
 ## 与上游的差异
 
@@ -19,14 +19,9 @@ IPQ6000 / RTL9617C + ImmortalWrt 25.12 + sing-box 1.12.25 / 1.14.3 上实测过�
 
 ## 分支
 
-- `master` — 与上游保持一致（仅用于发 PR）
-- `walabc` — 上述全部修复（维护分支）
-- `fix/dns-hijack-order` / `fix/hy2-mport` / `fix/subscription-allow-insecure` — 给上游的独立 PR 分支
+- `main` — 当前维护分支（上述全部修复与迁移）
+- 上游基线：`fadaa67`（2026-10-02），不再同步
 
-## 同步上游
+## 与上游的关系
 
-```sh
-git fetch origin master
-git checkout walabc
-git merge origin/master
-```
+独立维护，不跟踪上游；上游改动如需引入请人工挑选后提交。
