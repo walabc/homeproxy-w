@@ -496,24 +496,25 @@ if (!isEmpty(main_node)) {
 		push(config.dns.rules, {
 			rule_set: 'geosite-cn',
 			action: 'route',
-			server: 'china-dns',
-			strategy: 'prefer_ipv6'
+			server: 'china-dns'
 		});
 		push(config.dns.rules, {
-			type: 'logical',
-			mode: 'and',
-			rules: [
-				{
-					rule_set: 'geosite-noncn',
-					invert: true
-				},
-				{
-					rule_set: 'geoip-cn'
-				}
-			],
+			rule_set: 'geosite-noncn',
 			action: 'route',
-			server: 'china-dns',
-			strategy: 'prefer_ipv6'
+			server: 'main-dns'
+		});
+		/* sing-box 1.14: address filter fields in DNS rules are replaced by
+		 * evaluating a response (china-dns) and matching it with match_response.
+		 * Old: logical AND (invert geosite-noncn, geoip-cn) -> route china-dns */
+		push(config.dns.rules, {
+			action: 'evaluate',
+			server: 'china-dns'
+		});
+		push(config.dns.rules, {
+			match_response: true,
+			rule_set: 'geoip-cn',
+			action: 'route',
+			server: 'china-dns'
 		});
 	}
 } else if (!isEmpty(default_outbound)) {
