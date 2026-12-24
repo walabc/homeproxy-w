@@ -238,6 +238,7 @@ apply_dns_hijack() {
 	config_get_bool ipv6_support "config" "ipv6_support" "0"
 	config_get dns_port "infra" "dns_port" "5333"
 
+	rm -rf "$DNSMASQ_DIR"
 	mkdir -p "$DNSMASQ_DIR"
 	echo -e "conf-dir=$DNSMASQ_DIR" > "$DNSMASQ_DIR/../dnsmasq-homeproxy.conf"
 	case "$routing_mode" in

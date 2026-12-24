@@ -113,6 +113,7 @@ check_ruleset_update() {
 	local listname="$4"
 
 	local ruleset_dir="${RESOURCES_DIR%/resources}/ruleset"
+	mkdir -p "$ruleset_dir"
 	local target="$ruleset_dir/$listtype.srs"
 	local tmp="$RUN_DIR/$listtype.srs.new"
 	local url="https://fastly.jsdelivr.net/gh/$listrepo@$listref/$listname"
