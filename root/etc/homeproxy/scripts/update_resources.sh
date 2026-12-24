@@ -66,6 +66,10 @@ check_list_update() {
 			log "[$(to_upper "$listtype")] Update failed."
 			return 1
 		fi
+		# the china_list file is post-processed after download; compare like-for-like
+		if [ "$listtype" = "china_list" ]; then
+			sed -i -e "s/full://g" -e "/:/d" "$tmp"
+		fi
 		if [ -f "$local_list_file" ] && cmp -s "$tmp" "$local_list_file"; then
 			rm -f "$tmp"
 			log "[$(to_upper "$listtype")] You're already at the latest version."
@@ -171,9 +175,14 @@ case "$1" in
 		sed -i -e "s/full://g" -e "/:/d" "$RESOURCES_DIR/china_list.txt"
 	;;
 "ruleset")
+	rc=3
 	check_ruleset_update "geoip-cn" "1715173329/IPCIDR-CHINA" "rule-set" "cn.srs"
+	[ $? -eq 0 ] && rc=0
 	check_ruleset_update "geosite-cn" "1715173329/sing-geosite" "rule-set-unstable" "geosite-geolocation-cn.srs"
+	[ $? -eq 0 ] && rc=0
 	check_ruleset_update "geosite-noncn" "1715173329/sing-geosite" "rule-set-unstable" "geosite-geolocation-!cn.srs"
+	[ $? -eq 0 ] && rc=0
+	exit $rc
 	;;
 *)
 	echo -e "Usage: $0 <china_ip4 / china_ip6 / gfw_list / china_list / ruleset>"

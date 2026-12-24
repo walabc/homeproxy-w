@@ -12,3 +12,9 @@ done
 "$SCRIPTS_DIR"/update_resources.sh ruleset
 
 "$SCRIPTS_DIR"/update_subscriptions.uc
+
+# if a rule-set changed but the subscription update did not restart the
+# service, reload homeproxy so the new .srs files take effect
+if [ -n "$(find /etc/homeproxy/ruleset -name '*.srs' -newer /var/run/homeproxy/sing-box-c.json 2>/dev/null | head -1)" ]; then
+	/etc/init.d/homeproxy restart >/dev/null 2>&1
+fi

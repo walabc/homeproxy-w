@@ -147,6 +147,7 @@ start_service() {
 		# DNS hijack must be deferred: a background waiter waits for the DNS port
 		# to be listening and only then rewrites dnsmasq. If sing-box fails to
 		# start, dnsmasq is left untouched and LAN DNS keeps working.
+		pkill -f "dns_hijack_wait.sh" 2>"/dev/null"
 		( setsid /bin/sh "$HP_DIR/scripts/dns_hijack_wait.sh" >/dev/null 2>&1 & )
 	fi
 
