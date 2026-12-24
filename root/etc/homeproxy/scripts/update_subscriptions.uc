@@ -37,7 +37,7 @@ const allow_insecure = uci.get(uciconfig, ucisubscription, 'allow_insecure') || 
       user_agent = uci.get(uciconfig, ucisubscription, 'user_agent'),
       via_proxy = uci.get(uciconfig, ucisubscription, 'update_via_proxy') || '0';
 
-const routing_mode = uci.get(uciconfig, ucimain, 'routing_mode') || 'bypass_mainalnd_china';
+const routing_mode = uci.get(uciconfig, ucimain, 'routing_mode') || 'bypass_mainland_china';
 let main_node, main_udp_node;
 if (routing_mode !== 'custom') {
 	main_node = uci.get(uciconfig, ucimain, 'main_node') || 'nil';
@@ -189,9 +189,9 @@ function parse_uri(uri) {
 				) : null,
 				hysteria_obfs_type: params.obfs,
 				hysteria_obfs_password: params['obfs-password'],
-				/* port hopping: mport=50000-53000 -> ["50000:53000"] */
+				/* port hopping: mport=50000-53000[,53000-55000] -> ["50000:53000", ...] */
 				hysteria_hopping_port: (params.mport && index(params.mport, '-'))
-					? [replace(params.mport, '-', ':')] : null,
+					? map(split(params.mport, ','), (v) => replace(trim(v), '-', ':')) : null,
 				tls: '1',
 				/* sing-box rejects hysteria2 servers whose certificate only has a CN
 				 * (no SAN), and homeproxy cannot pin certificates, so always skip
@@ -578,13 +578,15 @@ function main() {
 
 			log(sprintf('Removing node: %s.', cfg.label || cfg['name']));
 		} else {
+			const newcfg = node_cache[cfg.grouphash][cfg['.name']];
+			/* drop options the node no longer has, then write all current
+			 * options (including new ones such as tls_pin_sha256) */
 			map(keys(cfg), (v) => {
-				if (v in node_cache[cfg.grouphash][cfg['.name']])
-					uci.set(uciconfig, cfg['.name'], v, node_cache[cfg.grouphash][cfg['.name']][v]);
-				else
+				if (!(v in newcfg))
 					uci.delete(uciconfig, cfg['.name'], v);
 			});
-			node_cache[cfg.grouphash][cfg['.name']].isExisting = true;
+			map(keys(newcfg), (v) => uci.set(uciconfig, cfg['.name'], v, newcfg[v]));
+			newcfg.isExisting = true;
 		}
 	});
 	for (let nodes in node_result)
