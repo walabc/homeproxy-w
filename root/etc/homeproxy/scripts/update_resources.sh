@@ -36,15 +36,46 @@ check_list_update() {
 	fi
 
 	[ -z "$github_token" ] || github_token="--header=Authorization: Bearer $github_token"
-	local list_info="$($wget "${github_token:--q}" -O- "https://api.github.com/repos/$listrepo/commits?sha=$listref&path=$listname&per_page=1")"
-	local list_sha="$(echo -e "$list_info" | jsonfilter -qe "@[0].sha")"
-	local list_ver="$(echo -e "$list_info" | jsonfilter -qe "@[0].commit.message" | grep -Eo "[0-9-]+" | tr -d '-')"
+
+	local list_info list_sha list_ver
+	for i in 1 2 3; do
+		list_info="$($wget "${github_token:--q}" -O- "https://api.github.com/repos/$listrepo/commits?sha=$listref&path=$listname&per_page=1")"
+		list_sha="$(echo -e "$list_info" | jsonfilter -qe "@[0].sha")"
+		list_ver="$(echo -e "$list_info" | jsonfilter -qe "@[0].commit.message" | grep -Eo "[0-9-]+" | tr -d '-')"
+		[ -n "$list_sha" ] && [ -n "$list_ver" ] && break
+		sleep 5
+	done
+
+	local local_list_file="$RESOURCES_DIR/$listtype.${listname##*.}"
+	local local_list_ver="$(cat "$RESOURCES_DIR/$listtype.ver" 2>"/dev/null" || echo "NOT FOUND")"
+
+	# GitHub API unavailable (rate limit / transient): fall back to jsdelivr
 	if [ -z "$list_sha" ] || [ -z "$list_ver" ]; then
-		log "[$(to_upper "$listtype")] Failed to get the latest version, please retry later."
-		return 1
+		log "[$(to_upper "$listtype")] GitHub API unavailable, trying jsdelivr fallback."
+		local tmp="$RUN_DIR/$listtype.${listname##*.}.tmp"
+		local ok=0
+		for i in 1 2 3; do
+			if $wget "https://fastly.jsdelivr.net/gh/$listrepo@$listref/$listname" -O "$tmp" && [ -s "$tmp" ]; then
+				ok=1
+				break
+			fi
+			sleep 5
+		done
+		if [ "$ok" != 1 ]; then
+			rm -f "$tmp"
+			log "[$(to_upper "$listtype")] Update failed."
+			return 1
+		fi
+		if [ -f "$local_list_file" ] && cmp -s "$tmp" "$local_list_file"; then
+			rm -f "$tmp"
+			log "[$(to_upper "$listtype")] You're already at the latest version."
+			return 3
+		fi
+		mv -f "$tmp" "$local_list_file"
+		log "[$(to_upper "$listtype")] Successfully updated (jsdelivr fallback)."
+		return 0
 	fi
 
-	local local_list_ver="$(cat "$RESOURCES_DIR/$listtype.ver" 2>"/dev/null" || echo "NOT FOUND")"
 	if [ "$local_list_ver" = "$list_ver" ]; then
 		log "[$(to_upper "$listtype")] Current version: $list_ver."
 		log "[$(to_upper "$listtype")] You're already at the latest version."
@@ -53,13 +84,21 @@ check_list_update() {
 		log "[$(to_upper "$listtype")] Local version: $local_list_ver, latest version: $list_ver."
 	fi
 
-	if ! $wget "https://fastly.jsdelivr.net/gh/$listrepo@$list_sha/$listname" -O "$RUN_DIR/$listname" || [ ! -s "$RUN_DIR/$listname" ]; then
+	local ok=0
+	for i in 1 2 3; do
+		if $wget "https://fastly.jsdelivr.net/gh/$listrepo@$list_sha/$listname" -O "$RUN_DIR/$listname" && [ -s "$RUN_DIR/$listname" ]; then
+			ok=1
+			break
+		fi
+		sleep 5
+	done
+	if [ "$ok" != 1 ]; then
 		rm -f "$RUN_DIR/$listname"
 		log "[$(to_upper "$listtype")] Update failed."
 		return 1
 	fi
 
-	mv -f "$RUN_DIR/$listname" "$RESOURCES_DIR/$listtype.${listname##*.}"
+	mv -f "$RUN_DIR/$listname" "$local_list_file"
 	echo -e "$list_ver" > "$RESOURCES_DIR/$listtype.ver"
 	log "[$(to_upper "$listtype")] Successfully updated."
 
