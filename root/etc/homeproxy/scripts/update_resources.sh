@@ -66,6 +66,56 @@ check_list_update() {
 	return 0
 }
 
+
+check_ruleset_update() {
+	local listtype="$1"
+	local listrepo="$2"
+	local listref="$3"
+	local listname="$4"
+
+	local ruleset_dir="${RESOURCES_DIR%/resources}/ruleset"
+	local target="$ruleset_dir/$listtype.srs"
+	local tmp="$RUN_DIR/$listtype.srs.new"
+	local url="https://fastly.jsdelivr.net/gh/$listrepo@$listref/$listname"
+
+	exec 200>"$RUN_DIR/update_ruleset-$listtype.lock"
+	if ! flock -n 200 &> "/dev/null"; then
+		log "[RULESET $(to_upper "$listtype")] A task is already running."
+		return 2
+	fi
+
+	local ok=0
+	for i in 1 2 3; do
+		if wget --timeout=20 -q -O "$tmp" "$url" && [ -s "$tmp" ]; then
+			ok=1
+			break
+		fi
+		sleep 5
+	done
+	if [ "$ok" != 1 ]; then
+		rm -f "$tmp"
+		log "[RULESET $(to_upper "$listtype")] Update failed."
+		return 1
+	fi
+
+	# sing-box rule-set binary magic
+	if [ "$(head -c 3 "$tmp" 2>/dev/null)" != "SRS" ]; then
+		rm -f "$tmp"
+		log "[RULESET $(to_upper "$listtype")] Downloaded file is not a valid SRS file."
+		return 1
+	fi
+
+	if [ -f "$target" ] && cmp -s "$tmp" "$target"; then
+		rm -f "$tmp"
+		log "[RULESET $(to_upper "$listtype")] You're already at the latest version."
+		return 3
+	fi
+
+	mv -f "$tmp" "$target"
+	log "[RULESET $(to_upper "$listtype")] Successfully updated."
+	return 0
+}
+
 case "$1" in
 "china_ip4")
 	check_list_update "$1" "1715173329/IPCIDR-CHINA" "master" "ipv4.txt"
@@ -80,8 +130,13 @@ case "$1" in
 	check_list_update "$1" "Loyalsoldier/v2ray-rules-dat" "release" "direct-list.txt" && \
 		sed -i -e "s/full://g" -e "/:/d" "$RESOURCES_DIR/china_list.txt"
 	;;
+"ruleset")
+	check_ruleset_update "geoip-cn" "1715173329/IPCIDR-CHINA" "rule-set" "cn.srs"
+	check_ruleset_update "geosite-cn" "1715173329/sing-geosite" "rule-set-unstable" "geosite-geolocation-cn.srs"
+	check_ruleset_update "geosite-noncn" "1715173329/sing-geosite" "rule-set-unstable" "geosite-geolocation-!cn.srs"
+	;;
 *)
-	echo -e "Usage: $0 <china_ip4 / china_ip6 / gfw_list / china_list>"
+	echo -e "Usage: $0 <china_ip4 / china_ip6 / gfw_list / china_list / ruleset>"
 	exit 1
 	;;
 esac
